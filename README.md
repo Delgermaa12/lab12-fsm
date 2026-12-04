@@ -86,3 +86,34 @@ stateDiagram-v2
 assert хийгээгүй талбар (жишээ нь `hasCoin`) буруу утгатай үлдэх, эсвэл олон шилжилтийн
 дараалал дээр инвариант зөрчигдөх тохиолдлыг баталж чадахгүй — шилжилтийн хамралт ≠ бүх
 төлөв/дарааллын зөв байдал.
+
+## Хэсэг C: Мини bounded model checker
+
+Checker: [`src/test/java/mn/edu/must/sqat/ExplorerTest.java`](src/test/java/mn/edu/must/sqat/ExplorerTest.java) — JUnit тест.
+Event-үүд: `insertCoin, ejectCoin, turnCrank, refill(2)`; эхний бохь `0, 1, 3`; гүн 0..5.
+Гүнийг 0, 1, 2, … гэж өсгөж хайдаг (iterative deepening) тул анхны олдсон зөрчил нь хамгийн
+богино сөрөг жишээ. Зөрчил олдсон ч хайлт зогсохгүй, эцэст нь `assertEquals(0, violations)`.
+
+Ажиллуулсан команд: `mvn -B test -Dtest=ExplorerTest 2>&1 | tee results/checker-bug.txt`
+
+Гаралт ([results/checker-bug.txt](results/checker-bug.txt)):
+
+```text
+=== Bounded model checker (гүн 0..5) ===
+Шалгасан нийт дараалал (хоосныг оруулаад): 4095
+Шалгасан хоосон бус дараалал: 4092
+Зөрчилтэй дараалал: 196
+Хамгийн богино сөрөг жишээ: эхний бохь=1, дараалал=[insertCoin, turnCrank] -> зөрчсөн: I3 (hasCoin <=> READY) [state=SOLD_OUT, hasCoin=true, gumballs=0]
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.065 s <<< FAILURE! -- in mn.edu.must.sqat.ExplorerTest
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+```
+
+**Хамгийн богино сөрөг жишээ (2 алхам):** эхний бохь = 1, дараалал `[insertCoin, turnCrank]`.
+Үр дүнд машин `SOLD_OUT` төлөвт `hasCoin == true` үлдэж **I3 (hasCoin ⇔ READY)** зөрчигдөнө.
+
+**Хэсэг B яагаад алдсан бэ?** Яг энэ дарааллыг `t8_ready_turnCrank_lastOne_goesToSoldOut`
+тест ажиллуулдаг — өөрөөр хэлбэл шилжилт T8 *хамрагдсан*. Гэвч тэр тест зөвхөн очих
+төлөв (`SOLD_OUT`), буцаах утга, `gumballs`, `dispensed`-ийг шалгаж, `hasCoin`-ийг assert
+хийгээгүй тул алдаа ногоон тестийн дотор нуугдсан. Checker харин тест бичигчийн «юуг шалгах
+вэ» сонголтоос хамаарахгүйгээр I1–I3-ыг төлөв бүр дээр бүхэлд нь шалгадаг тул шууд барьсан.
