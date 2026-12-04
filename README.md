@@ -148,3 +148,49 @@ void regression_lastGumball_soldOut_mustClearCoin() {
 [ERROR] Tests run: 17, Failures: 1, Errors: 0, Skipped: 0
 [INFO] BUILD FAILURE
 ```
+
+### D2: Засвар (src/main зөвхөн энэ commit-д өөрчлөгдсөн)
+
+```diff
+@@ -60,8 +60,8 @@ public class GumballMachine {
+         if (state != State.READY) return false;
+         gumballs--;
+         dispensed++;
++        hasCoin = false;   // зоос аль ч салаанд зарцуулагдана (SOLD_OUT-д мартагдаж байсан)
+         if (gumballs > 0) {
+-            hasCoin = false;
+             state = State.IDLE;
+         } else {
+             state = State.SOLD_OUT;
+```
+
+Регресс тест **улаан → ногоон**: засварын өмнө `Tests run: 17, Failures: 1`
+([results/mvn-test-regression-red.txt](results/mvn-test-regression-red.txt)), засварын дараа
+`GumballMachineTest` дээр `Tests run: 17, Failures: 0` ([results/mvn-test-final.txt](results/mvn-test-final.txt)).
+
+Checker дахин ажиллуулсан: `mvn -B test -Dtest=ExplorerTest 2>&1 | tee results/checker-clean.txt`
+
+```text
+Шалгасан нийт дараалал (хоосныг оруулаад): 4095
+Шалгасан хоосон бус дараалал: 4092
+Зөрчилтэй дараалал: 0
+Хамгийн богино сөрөг жишээ: байхгүй
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+Бүх тест: `mvn -B clean test 2>&1 | tee results/mvn-test-final.txt`
+
+```text
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.083 s -- in mn.edu.must.sqat.ExplorerTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.039 s -- in mn.edu.must.sqat.GumballMachineTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+**«Гүн 5-д зөрчилгүй» = «алдаагүй» гэсэн баталгаа мөн үү?** Үгүй. Энэ нь зөвхөн сонгосон
+3 эхлэл (0, 1, 3 бохь), 4 event (`refill`-ийг зөвхөн `n = 2` утгаар) болон 5 хүртэлх урттай
+дарааллын хүрээнд инвариант зөрчигдөхгүйг баталж байна; 6+ алхамтай, өөр эхний утгатай,
+эсвэл өөр `refill(n)` аргументтай дараалал дээрх алдааг энэ хайлт харахгүй. Мөн зөвхөн
+I1–I3 инвариантыг шалгадаг тул инвариантаар илэрхийлээгүй алдааг (жишээ нь `dispensed`
+буруу тоолох) барихгүй — энэ нь хязгаарлагдмал (bounded) баталгаа, бүрэн нотолгоо биш.
