@@ -48,3 +48,41 @@ stateDiagram-v2
 
 Тэмдэглэл: `refill(n)` нь `n <= 0` үед ямар ч төлөвт өөрчлөлтгүй үлдэж `false`
 буцаана (хүснэгтэд T14 гэж нэг мөрөөр тэмдэглэсэн).
+
+## Хэсэг B: Шилжилтийн 100% хамралттай тестүүд
+
+Тест файл: [`src/test/java/mn/edu/must/sqat/GumballMachineTest.java`](src/test/java/mn/edu/must/sqat/GumballMachineTest.java).
+Шилжилт бүрд тусдаа нэг тест; тест бүр төлөвт хүргэх богино бэлтгэл → event → assert
+(очих төлөв, буцаах утга, `gumballs`, `dispensed`).
+
+| № | Эх төлөв | Event | Guard | Очих төлөв | Тестийн нэр |
+|---|----------|-------|-------|------------|-------------|
+| S1 | [*] | new GumballMachine(n) | n > 0 | IDLE | `s1_init_positive_goesToIdle` |
+| S2 | [*] | new GumballMachine(n) | n == 0 | SOLD_OUT | `s2_init_zero_goesToSoldOut` |
+| T1 | IDLE | insertCoin | — | READY | `t1_idle_insertCoin_goesToReady` |
+| T2 | IDLE | ejectCoin | — | IDLE (false) | `t2_idle_ejectCoin_ignored` |
+| T3 | IDLE | turnCrank | — | IDLE (false) | `t3_idle_turnCrank_ignored` |
+| T4 | IDLE | refill(n) | n > 0 | IDLE | `t4_idle_refill_staysIdle` |
+| T5 | READY | insertCoin | — | READY (false) | `t5_ready_insertCoin_ignored` |
+| T6 | READY | ejectCoin | — | IDLE | `t6_ready_ejectCoin_goesToIdle` |
+| T7 | READY | turnCrank | gumballs > 1 | IDLE | `t7_ready_turnCrank_manyLeft_goesToIdle` |
+| T8 | READY | turnCrank | gumballs == 1 | SOLD_OUT | `t8_ready_turnCrank_lastOne_goesToSoldOut` |
+| T9 | READY | refill(n) | n > 0 | READY | `t9_ready_refill_staysReady` |
+| T10 | SOLD_OUT | insertCoin | — | SOLD_OUT (false) | `t10_soldOut_insertCoin_rejected` |
+| T11 | SOLD_OUT | ejectCoin | — | SOLD_OUT (false) | `t11_soldOut_ejectCoin_ignored` |
+| T12 | SOLD_OUT | turnCrank | — | SOLD_OUT (false) | `t12_soldOut_turnCrank_ignored` |
+| T13 | SOLD_OUT | refill(n) | n > 0 | IDLE | `t13_soldOut_refill_goesToIdle` |
+| T14 | дурын | refill(n) | n <= 0 | өөрчлөлтгүй (false) | `t14_anyState_refillNonPositive_ignored` |
+
+Ажиллуулсан команд: `mvn -B clean test 2>&1 | tee results/mvn-test-B.txt`
+(`-B` нь гаралтад ANSI өнгөний код орохгүй байлгах batch горим).
+
+Үр дүн ([results/mvn-test-B.txt](results/mvn-test-B.txt)): **Tests run: 16, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS (бүгд ногоон)**
+
+**Энэ юуг баталж байна, юуг баталж чадахгүй вэ?** Бүх тест ногоон гарсан нь загварын 13
+шилжилт (+ эхлэлийн 2) тус бүрийг дор хаяж нэг удаа ажиллуулж, очих төлөв, буцаах утга,
+бохины тоо зөв гэдгийг баталж байна (100% шилжилтийн хамралт). Харин тест бүр нэг л
+шилжилтийг, ганц тодорхой бэлтгэлээс, зөвхөн сонгосон assert-уудаар шалгадаг тул
+assert хийгээгүй талбар (жишээ нь `hasCoin`) буруу утгатай үлдэх, эсвэл олон шилжилтийн
+дараалал дээр инвариант зөрчигдөх тохиолдлыг баталж чадахгүй — шилжилтийн хамралт ≠ бүх
+төлөв/дарааллын зөв байдал.
