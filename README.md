@@ -117,3 +117,34 @@ Event-үүд: `insertCoin, ejectCoin, turnCrank, refill(2)`; эхний бохь
 төлөв (`SOLD_OUT`), буцаах утга, `gumballs`, `dispensed`-ийг шалгаж, `hasCoin`-ийг assert
 хийгээгүй тул алдаа ногоон тестийн дотор нуугдсан. Checker харин тест бичигчийн «юуг шалгах
 вэ» сонголтоос хамаарахгүйгээр I1–I3-ыг төлөв бүр дээр бүхэлд нь шалгадаг тул шууд барьсан.
+
+## Хэсэг D: Алдааг засах ба дахин баталгаажуулах
+
+### Алдааны шинжилгээ
+
+Сөрөг жишээнээс харахад `turnCrank()` сүүлийн бохийг гаргаад `SOLD_OUT` руу шилжихдээ
+`hasCoin` талбарыг цэвэрлэхээ **мартсан**: `gumballs > 0` салаанд `hasCoin = false` байгаа ч
+`else` (SOLD_OUT) салаанд байхгүй. Өөрөөр хэлбэл `hasCoin` талбар `SOLD_OUT` төлөвт «мартагдсан».
+
+### D1: Регресс тест (засварын өмнө — УЛААН)
+
+Сөрөг жишээг энгийн JUnit тест болгож `GumballMachineTest`-д нэмсэн:
+
+```java
+@Test
+void regression_lastGumball_soldOut_mustClearCoin() {
+    GumballMachine m = new GumballMachine(1);
+    m.insertCoin();
+    m.turnCrank();
+    assertEquals(State.SOLD_OUT, m.getState());
+    assertFalse(m.hasCoin(), "I3: SOLD_OUT төлөвт hasCoin false байх ёстой");
+}
+```
+
+Команд: `mvn -B test -Dtest=GumballMachineTest 2>&1 | tee results/mvn-test-regression-red.txt`
+
+```text
+[ERROR]   GumballMachineTest.regression_lastGumball_soldOut_mustClearCoin:184 I3: SOLD_OUT төлөвт hasCoin false байх ёстой ==> expected: <false> but was: <true>
+[ERROR] Tests run: 17, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+```
