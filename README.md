@@ -212,6 +212,63 @@ I1–I3 нөхцөлийг 4095 дарааллын эцсийн төлөв бү�
 эхлэлийн утга, параллел/олон процессын шилжилтийг ч хамарч, инвариант болон temporal (жишээ нь
 «эцэст нь бохь гарна») шинжүүдийг шалгаж, зөрчил олдвол сөрөг жишээний trace-ийг өгдөг.
 
+## Нэмэлт даалгавар: AI өнцөг (GitHub Copilot)
+
+Тэмдэглэл: энэ хэсгийг Хэсэг A–D-г хийж дууссаны **дараа** гүйцэтгэсэн. Copilot-д зөвхөн кодын толгойн
+спецификацийг өгч, (1) «Mermaid stateDiagram гарга», (2) «энэ машинд байж болох инвариантуудыг санал болго»
+гэж асуусан.
+
+<details>
+<summary>Copilot-ын гаргасан диаграм</summary>
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE: new GumballMachine(n) [n > 0]
+    [*] --> SOLD_OUT: new GumballMachine(n) [n == 0]
+    IDLE --> READY: insertCoin [true] / зоос хүлээн авна, hasCoin=true
+    IDLE --> IDLE: ejectCoin [false] / үл тоомсорлоно
+    IDLE --> IDLE: turnCrank [false] / үл тоомсорлоно
+    IDLE --> IDLE: refill(n) [n > 0] / gumballs += n
+    READY --> READY: insertCoin [false] / илүү зоосыг буцаана
+    READY --> IDLE: ejectCoin [true] / зоос буцаана, hasCoin=false
+    READY --> IDLE: turnCrank [gumballs > 1] / gumballs--, dispensed++, hasCoin=false
+    READY --> SOLD_OUT: turnCrank [gumballs == 1] / gumballs--, dispensed++, hasCoin=false
+    READY --> READY: refill(n) [n > 0] / gumballs += n
+    SOLD_OUT --> SOLD_OUT: insertCoin [false] / зоосыг шууд буцаана
+    SOLD_OUT --> SOLD_OUT: ejectCoin [false] / үл тоомсорлоно
+    SOLD_OUT --> SOLD_OUT: turnCrank [false] / үл тоомсорлоно
+    SOLD_OUT --> IDLE: refill(n) [n > 0] / gumballs += n
+```
+
+(Copilot-ын эх хариултад шилжилт бүрийн activity-д бүх талбарын утгыг бичсэн, мөн төлөв бүрд `note`
+нэмсэн байсан; энд товчилж оруулав.)
+</details>
+
+Copilot-ын санал болгосон инвариантууд: `gumballs >= 0`; `dispensed >= 0`; `READY ⇔ hasCoin`
+(мөн `IDLE/SOLD_OUT ⇒ !hasCoin`); `SOLD_OUT ⇔ gumballs == 0`; `READY ⇒ gumballs > 0`; `dispensed`
+буурахгүй, амжилттай `turnCrank` тутамд яг 1-ээр нэмэгдэнэ; эхний нөөц ба нийт нөхөн дүүргэлтийг
+бүртгэвэл нөөц хадгалагдах инвариант.
+
+| Шалгуур | Copilot | Миний диаграм |
+|---------|---------|---------------|
+| (1) Шилжилт алдсан / зохиосон уу | 13 + эхлэлийн 2 бүгд бий, зохиомол алга | 13 + 2 |
+| (2) Guard зөв үү | `turnCrank [gumballs > 1]` / `[gumballs == 1]` зөв; харин буцаах утгыг `[true]`/`[false]` гэж guard-ын байранд бичсэн | буцаах утгыг `(true)`/`(false)` гэж activity-ийн ард бичсэн |
+| (3) Үл тоомсорлогдох шилжилт | бүгдийг санасан (6 self-loop) | бүгд, нэг сумнд нэгтгэсэн |
+
+**Дүгнэлт.** Copilot-ын диаграм бүтцийн хувьд бүрэн бөгөөд шилжилт алдаагүй, зохиогоогүй; `turnCrank`-ийн
+хоёр guard-ыг ч зөв салгасан. Гол алдаа нь тэмдэглэгээнд: `insertCoin [true]`, `ejectCoin [false]` гэж
+методын буцаах утгыг guard (нөхцөл) мэт бичсэн нь `event [guard] / activity` утгыг алдагдуулж,
+«шилжилт зөвхөн нөхцөл true үед явагдана» гэж буруу уншигдана. Сонирхолтой нь Copilot
+`READY --> SOLD_OUT` дээр `hasCoin=false` гэж бичсэн — энэ нь яг starter кодонд мартагдсан, checker-ийн
+олсон алдаа бөгөөд AI спецификаци дээр зөв ажилласан ч кодыг шалгахгүй тул алдааг өөрөө илрүүлэхгүй.
+Инвариантын хувьд Copilot I1–I3-ыг бүгд олсон; `READY ⇒ gumballs > 0` нь I1 ба I2-оос шууд гарах тул шинэ
+биш, `dispensed >= 0` нь үнэн ч сул. Харин **шинэ утгатай** хоёр санал гаргасан: (а) `dispensed` нь
+амжилттай `turnCrank` тутамд яг 1-ээр өсөх (энэ нь төлөвийн биш, шилжилтийн шинж тул бидний checker-т
+өмнөх/дараах төлөвийг харьцуулах шалгалт нэмж байж шалгана), (б) нөөц хадгалагдах инвариант
+`эхний бохь + нийт refill = gumballs + dispensed` — энэ нь I1–I3-ын барьж чадахгүй `dispensed`-ийн буруу
+тоололтыг илрүүлэх байсан. Иймд AI нь инвариантын санаа гаргахад хэрэгтэй боловч түүний гаралтыг
+тэмдэглэгээ, илүүдэл, утгын хувьд хүн заавал тулгаж шалгах шаардлагатай.
+
 ## Репозиторийн бүтэц
 
 ```text
